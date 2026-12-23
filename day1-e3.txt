@@ -1,0 +1,231 @@
+Step 1 — Place devices
+Place exactly:
+
+PC-A: PC-PT
+
+PC-B: PC-PT
+
+S1: 3650-24PS
+
+R1: 4331
+
+Step 2 — Cable the devices
+Use Copper Straight-Through for all three links:
+
+PC-A FastEthernet0 → S1 GigabitEthernet1/0/6
+
+S1 GigabitEthernet1/0/5 → R1 GigabitEthernet0/0/1
+
+R1 GigabitEthernet0/0/0 → PC-B FastEthernet0
+
+Step 3 — Install the AC power supply on S1
+The 3650-24PS has no power supply by default.
+
+Double-click S1 → Physical tab.
+
+Drag AC-POWER-SUPPLY from the left module list into an empty power slot.
+
+Wait for S1 to finish booting.
+
+R1 4331 is powered on by default. If it is not, open R1 → Physical tab and turn it on.
+
+Step 4 — Check link lights
+PC-A ↔ S1: green
+
+S1 ↔ R1: red for now — turns green in Step 7 after no shutdown on R1 G0/0/1.
+
+R1 ↔ PC-B: red for now — turns green in Step 7 after no shutdown on R1 G0/0/0.
+
+If PC-A ↔ S1 is red, fix cable/ports/power before continuing.
+
+Step 5 — Configure PC-A
+PC-A → Desktop → IP Configuration:
+
+IPv4 Address: 192.168.1.10
+
+Subnet Mask: 255.255.255.0
+
+Default Gateway: 192.168.1.1
+
+IPv6 Address: 2001:db8:acad:1::10
+
+IPv6 Prefix Length: 64
+
+IPv6 Default Gateway: fe80::1
+
+Step 6 — Configure PC-B
+PC-B → Desktop → IP Configuration:
+
+IPv4 Address: 192.168.0.10
+
+Subnet Mask: 255.255.255.0
+
+Default Gateway: 192.168.0.1
+
+IPv6 Address: 2001:db8:acad::10
+
+IPv6 Prefix Length: 64
+
+IPv6 Default Gateway: fe80::1
+
+Leave PC-B with static IPv6 as above. Do not change it to automatic.
+
+Step 7 — Configure R1
+Double-click R1 → CLI tab → press Enter.
+
+Would you like to enter the initial configuration dialog? [yes/no]:
+Type no and press Enter.
+
+
+Then enter exactly:
+
+enable
+configure terminal
+hostname R1
+ip domain-name ccna-lab.com
+no ip domain-lookup
+service password-encryption
+security passwords min-length 12
+username SSHadmin secret 55Hadm!n2020
+crypto key generate rsa
+2048
+ip ssh version 2
+enable secret $cisco!PRIV*
+line console 0
+password $cisco!!CON*
+exec-timeout 4 0
+login
+exit
+line vty 0 4
+password $cisco!!VTY*
+exec-timeout 4 0
+transport input ssh
+login local
+exit
+banner motd #Unauthorized access is prohibited!#
+login block-for 120 attempts 3 within 60
+ipv6 unicast-routing
+interface GigabitEthernet0/0/0
+description Link to PC-B
+ip address 192.168.0.1 255.255.255.0
+ipv6 address 2001:db8:acad::1/64
+ipv6 address fe80::1 link-local
+no shutdown
+exit
+interface GigabitEthernet0/0/1
+description Link to S1
+ip address 192.168.1.1 255.255.255.0
+ipv6 address 2001:db8:acad:1::1/64
+ipv6 address fe80::1 link-local
+no shutdown
+exit
+interface Loopback0
+description Loopback
+ip address 10.0.0.1 255.255.255.0
+ipv6 address 2001:db8:acad:2::1/64
+ipv6 address fe80::1 link-local
+no shutdown
+exit
+end
+clock set 12:00:00 22 December 2026
+copy running-config startup-config
+
+Press Enter at Destination filename [startup-config]?.
+
+Step 8 — Verify connectivity from PC-A
+PC-A → Desktop → Command Prompt:
+
+ping 192.168.0.10
+ping 2001:db8:acad::10
+
+Both must succeed.
+
+Step 9 — Test SSH from PC-A
+PC-A → Desktop → Command Prompt:
+
+If the Command Prompt shows R1> type:
+
+exit
+
+At C:> type:
+
+ssh -l SSHadmin 10.0.0.1
+
+When prompted for password, type:
+
+55Hadm!n2020
+
+At the R1> prompt type:
+
+exit
+
+At C:> type:
+
+ssh -l SSHadmin 2001:db8:acad:2::1
+
+When prompted for password, type:
+
+55Hadm!n2020
+
+At the R1> prompt type:
+
+exit
+
+
+
+If IPv6 SSH to 2001:db8:acad:2::1 fails, at C:> type:
+
+ssh -l SSHadmin 2001:db8:acad:1::1
+
+When prompted for password, type:
+
+55Hadm!n2020
+
+At the R1> prompt type:
+
+exit
+
+
+
+If that also fails, go to PC-B → Desktop → Command Prompt and type:
+
+ssh -l SSHadmin 2001:db8:acad::1
+
+When prompted for password, type:
+
+55Hadm!n2020
+
+At the R1> prompt type:
+
+exit
+
+
+Step 10 — Final verification on R1
+
+From R1 CLI or SSH session:
+
+show ip interface brief
+show ipv6 interface brief
+show ip route
+show startup-config
+Confirm:
+
+GigabitEthernet0/0/0 is 192.168.0.1 and up/up
+GigabitEthernet0/0/1 is 192.168.1.1 and up/up
+Loopback0 is 10.0.0.1 and up/up
+IPv6 addresses are present
+startup-config is saved
+Step 11 — Final required state
+
+PC-A: 192.168.1.10/24, gateway 192.168.1.1; IPv6 2001:db8:acad:1::10/64, gateway fe80::1
+PC-B: 192.168.0.10/24, gateway 192.168.0.1; IPv6 2001:db8:acad::10/64, gateway fe80::1
+R1 hostname R1
+R1 G0/0/0: 192.168.0.1/24, 2001:db8:acad::1/64, fe80::1
+R1 G0/0/1: 192.168.1.1/24, 2001:db8:acad:1::1/64, fe80::1
+R1 Loopback0: 10.0.0.1/24, 2001:db8:acad:2::1/64, fe80::1
+All three R1 interfaces up/up
+SSH configured with user SSHadmin
+Startup-config saved
+All link lights green
+
+
